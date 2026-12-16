@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stowaway</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{--bg:#060912;--panel:#0e1526;--line:#22304f;--txt:#e8edf8;--mute:#8d9bbb;--acc:#ff4d5e;--acc2:#4f8cff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:"Segoe UI",system-ui,sans-serif;overflow:hidden}
+canvas#c{display:block;width:100vw;height:100vh}
+#stars{position:fixed;inset:0;width:100vw;height:100vh}
+#menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at 30% 20%,#14203d,#060912 70%);overflow:auto}
+#menu .wrap{position:relative;width:min(1040px,100%);display:grid;grid-template-columns:1fr 1.2fr;gap:30px;align-items:center}
+.brand h1{margin:0;font-size:clamp(46px,8vw,92px);letter-spacing:.06em;font-weight:900;background:linear-gradient(90deg,#fff,#ff8a94 45%,#7aa8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand p{color:var(--mute);line-height:1.6;max-width:420px}
+.tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.tags span{font-size:12px;padding:5px 10px;border:1px solid var(--line);border-radius:99px;color:var(--mute)}
+.card{background:rgba(14,21,38,.88);border:1px solid var(--line);border-radius:16px;padding:22px;backdrop-filter:blur(6px);box-shadow:0 20px 60px #0008}
+.card h3{margin:14px 0 8px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);font-weight:600}
+.card h3:first-child{margin-top:0}
+.row{display:flex;gap:10px}
+input[type=text],input:not([type]){flex:1;min-width:0;font:inherit;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:#0a1020;color:var(--txt)}
+input:focus{outline:2px solid var(--acc2);outline-offset:1px}
+button{font:inherit;font-weight:600;padding:12px 18px;border-radius:10px;border:0;background:var(--acc2);color:#fff;cursor:pointer;transition:filter .15s,transform .1s}
+button:hover{filter:brightness(1.12)}button:active{transform:scale(.98)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.ghost{background:transparent;border:1px solid var(--line);color:var(--txt)}
+.maps{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.map{border:1px solid var(--line);border-radius:12px;padding:8px;background:#0a1020;cursor:pointer;text-align:left;color:var(--txt);transition:border-color .15s}
+.map canvas{width:100%;aspect-ratio:1.5;border-radius:8px;display:block;background:#0d1322}
+.map b{display:block;margin-top:6px;font-size:13px}.map small{color:var(--mute);font-size:11px}
+.map.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.opts{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:10px}
+#status{min-height:42px;color:var(--mute);font-size:14px;line-height:1.45;margin:12px 0 0}
+#hud{position:fixed;top:14px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;text-shadow:0 2px 6px #000}
+.pill{background:rgba(6,9,18,.72);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px}
+.pill b{color:#fff}
+#role.imp{color:#ff7a85}#role.crew{color:#9fd3ff}
+#tbar{width:240px;height:8px;background:#1a2338;border-radius:99px;overflow:hidden;margin-top:6px;display:none}
+#tfill{height:100%;width:0;background:linear-gradient(90deg,#ffd54a,#9dff6b);transition:width .3s}
+#mm{position:fixed;left:14px;bottom:14px;border:1px solid var(--line);border-radius:12px;background:#0d1322;box-shadow:0 10px 30px #0008;display:none}
+#selfwrap{position:fixed;right:14px;bottom:14px;width:210px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#000;display:none;box-shadow:0 10px 30px #0008}
+#selfv{width:100%;display:block;transform:scaleX(-1)}
+#mediabar{position:fixed;right:14px;bottom:235px;display:none;gap:8px;flex-direction:column;align-items:flex-end}
+.tog{font-size:13px;padding:7px 12px;border-radius:8px;background:rgba(6,9,18,.8);border:1px solid var(--line);color:var(--txt);cursor:pointer}
+.tog.off{color:#ff8a94;border-color:#5a2a33}
+#cross{position:fixed;left:50%;top:50%;width:8px;height:8px;margin:-4px;border:1.5px solid #fff;border-radius:50%;opacity:.55;pointer-events:none;display:none}
+#lock{position:fixed;top:60%;left:0;right:0;text-align:center;color:var(--mute);font-size:14px;pointer-events:none;text-shadow:0 1px 4px #000}
+#prog{position:fixed;left:50%;top:56%;transform:translateX(-50%);width:200px;height:6px;background:#1a2338;border-radius:99px;overflow:hidden;display:none}
+#progf{height:100%;width:0;background:#9dff6b}
+#note{position:fixed;bottom:26px;left:0;right:0;text-align:center;font-size:18px;text-shadow:0 2px 6px #000;pointer-events:none}
+#vote{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;background:rgba(3,5,10,.84);backdrop-filter:blur(4px)}
+#vote h2{margin:0;letter-spacing:.04em}
+#chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:680px}
+.chip{padding:12px 18px;border-radius:10px;background:#16203a;border:1px solid var(--line);cursor:pointer;min-width:170px;font-weight:600}
+.chip:hover{border-color:var(--acc2);background:#1d2a4d}
+#vtimer{color:var(--mute)}
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<canvas id="c"></canvas>
+
+<div id="menu">
+  <div class="wrap">
+    <div class="brand">
+      <h1>STOWAWAY</h1>
+      <p>Someone on this ship is not who they say they are. Finish the tasks before the ship goes dark, or quietly sabotage the crew from the shadows.</p>
+      <div class="tags"><span>3D first person</span><span>Proximity voice</span><span>Webcam above you</span><span>4 ship maps</span><span>Online with friends</span></div>
+    </div>
+    <div class="card">
+      <h3>Callsign</h3>
+      <div class="row"><input type="text" id="name" placeholder="Your callsign" maxlength="12"></div>
+      <h3>Room code</h3>
+      <div class="row">
+        <input type="text" id="room" placeholder="Type a room code, e.g. kestrel-7" maxlength="24" autocomplete="off">
+        <button id="join">Enter</button>
+      </div>
+      <h3>Map <span style="text-transform:none;letter-spacing:0;color:#6b7896">(the host's pick is used)</span></h3>
+      <div class="maps" id="maps"></div>
+      <div class="opts">
+        <span style="color:var(--mute);font-size:13px">Needs 3+ players. Your mic and camera ask permission when you enter.</span>
+        <button id="start" class="ghost" style="display:none">Start match</button>
+      </div>
+      <p id="status">Type a room code to begin. Friends join with the same code.</p>
+    </div>
+  </div>
+</div>
+
+<div id="hud">
+  <div class="pill"><span id="role"></span><div id="tbar"><div id="tfill"></div></div></div>
+  <div class="pill" id="info"></div>
+</div>
+<div id="mediabar">
+  <button class="tog" id="tmic">Mic on (M)</button>
+  <button class="tog" id="tcam">Camera on (V)</button>
+</div>
+<div id="selfwrap"><video id="selfv" muted playsinline></video></div>
+<canvas id="mm"></canvas>
+<div id="cross"></div>
+<div id="lock"></div>
+<div id="prog"><div id="progf"></div></div>
+<div id="note"></div>
+<div id="vote">
+  <h2 id="vtitle">Emergency meeting</h2>
+  <div id="vtimer"></div>
+  <div id="chips"></div>
+</div>
+
+<script>
+/* =====================================================================
+   1. SETTINGS & SHIP MAPS  (all distances in metres)
+   Wall entries: [x, z, width, depth] or [x, z, width, depth, height]
+   ===================================================================== */
+const SPEED=3.6,RAD=0.28,EYE=1.65,TURN=1.8,TASK_MS=1500,MIN_PLAYERS=3;
+const COLORS=['#ff5e5e','#5ec8ff','#7dff7a','#ffe45e','#c57bff','#ff9f43','#f2f2f2','#4ade80'];
+const MAPS={
+  skyport:{name:'Skyport Ring',desc:'Compact station. Fast fights.',W:20,H:14,ceil:3.2,accent:'#4f8cff',wall:0x4a5a80,fog:0x070a14,light:0xcfe2ff,
+    walls:[[5,0,.4,6],[5,9,.4,5],[12,2,.4,8],[8,6,4,.4],[15,10,.4,4],[15,5,4,.4],[2.5,8,1.2,1.2,1.1],[17.5,7.5,1.2,1.2,1.1]],
+    tasks:[[2,2],[9,2],[17,2],[17,11],[9,12],[2,11],[13,6],[3,6]],table:[10,7],
+    spawns:[[3,7],[7,4],[14,7],[11,11],[18,7],[3,12],[9,9],[15,3],[18,3],[7,12]]},
+  reactor:{name:'Reactor Deck',desc:'Multi-level corridors and cover.',W:28,H:18,ceil:3.6,accent:'#ff7a3d',wall:0x5a4a48,fog:0x0a0706,light:0xffd9b8,
+    walls:[[8,0,.4,7],[8,11,.4,7],[16,4,.4,10],[20,0,.4,6],[4,9,4,.4],[21,12,.4,6],[11,5,3,.4],[20,8,6,.4],[24,12,1.5,1.5,1.2],[1,14,1.2,1.2,1.1]],
+    tasks:[[3,3],[12,2],[24,3],[24,15],[12,15],[4,15],[14,13],[22,6],[18,6]],table:[14,9],
+    spawns:[[2,9],[6,3],[13,13],[18,9],[26,9],[10,9],[22,14],[24,6],[5,15],[17,2]]},
+  hangar:{name:'Titan Hangar',desc:'Giant hangar. Containers and long sightlines.',W:64,H:40,ceil:9,accent:'#ffd54a',wall:0x3f4a5e,fog:0x05070c,light:0xe8f0ff,
+    walls:(()=>{const w=[[26,15,12,10,9]];for(const gx of[8,18,40,50])for(const gz of[6,14,24,32])w.push([gx,gz,4,2.5,2.6]);w.push([8,24,4,2.5,2.6],[50,20,4,2.5,2.6]);return w})(),
+    tasks:[[4,4],[30,4],[58,4],[4,35],[30,35],[58,35],[44,20],[18,20],[12,20],[56,20]],table:[32,30],
+    spawns:[[6,20],[14,10],[30,8],[48,8],[58,20],[40,30],[20,30],[6,36],[56,36],[32,33]]},
+  frost:{name:'Frost Lab',desc:'Cold research labs. Many small rooms.',W:36,H:22,ceil:3.4,accent:'#7fe0ff',wall:0x3d5563,fog:0x06101a,light:0xd6f4ff,
+    walls:[[10,0,.4,8],[10,12,.4,10],[22,0,.4,12],[22,16,.4,6],[4,8,6,.4],[24,6,8,.4],[14,4,.4,6],[26,14,.4,8],[30,10,.4,6],[6,16,2,1.5,1.2],[16,17,2,2,1.2],[28,3,2,1.2,1.2]],
+    tasks:[[4,3],[16,3],[32,3],[33,18],[17,21],[4,19],[27,10],[18,10],[6,12],[30,17]],table:[20,11],
+    spawns:[[3,10],[7,7],[16,7],[20,20],[34,4],[34,12],[12,14],[28,20],[6,20],[18,3]]}
+};
+const MAP_ORDER=['skyport','reactor','hangar','frost'];
+
+/* =====================================================================
+   2. RENDERER, LIGHTING, TEXTURES
+   ===================================================================== */
+const $=id=>document.getElementById(id);
+const renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.08;
+renderer.outputEncoding=THREE.sRGBEncoding;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x070a14);
+scene.fog=new THREE.Fog(0x070a14,14,40);
+const camera=new THREE.PerspectiveCamera(74,1,.05,200);
+function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
+addEventListener('resize',()=>{resize();sizeMini()});resize();
+
+const hemi=new THREE.HemisphereLight(0xaac4ff,0x1b1e2c,.55);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff1dc,.85);
+sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0008;sun.shadow.normalBias=.02;
+scene.add(sun);scene.add(sun.target);
+
+function tex(draw,w,h,rx=1,ry=1){
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  draw(c.getContext('2d'),w,h);
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
+  t.encoding=THREE.sRGBEncoding;t.anisotropy=4;return t;
+}
+function floorTexFor(accent){
+  return tex((x,w,h)=>{
+    x.fillStyle='#2a3450';x.fillRect(0,0,w,h);
+    for(let i=0;i<1400;i++){x.fillStyle=`rgba(255,255,255,${Math.random()*.04})`;x.fillRect(Math.random()*w,Math.random()*h,2,2)}
+    x.strokeStyle='#1b2338';x.lineWidth=4;x.strokeRect(0,0,w,h);
+    x.strokeStyle=accent;x.globalAlpha=.55;x.lineWidth=3;x.strokeRect(14,14,w-28,h-28);x.globalAlpha=1;
+    x.fillStyle='rgba(255,255,255,.06)';x.fillRect(0,0,w,6);
+  },256,256);
+}
+const wallTex=tex((x,w,h)=>{
+  x.fillStyle='#ffffff';x.fillRect(0,0,w,h);
+  x.strokeStyle='#8a93a8';x.lineWidth=5;
+  for(let i=0;i<=w;i+=128){x.beginPath();x.moveTo(i,0);x.lineTo(i,h);x.stroke()}
+  x.strokeStyle='rgba(255,255,255,.35)';x.lineWidth=2;x.strokeRect(12,12,w-24,h-24);
+  for(let y=0;y<h;y+=64){x.fillStyle='rgba(0,0,0,.08)';x.fillRect(0,y,w,2)}
+  x.fillStyle='#f5c400';
+  for(let i=-h;i<w+h;i+=44){x.beginPath();x.moveTo(i,h-26);x.lineTo(i+20,h-26);x.lineTo(i+46,h);x.lineTo(i+26,h);x.fill()}
+},256,256);
+const ceilTex=tex((x,w,h)=>{
+  x.fillStyle='#161c30';x.fillRect(0,0,w,h);
+  x.strokeStyle='#0f1424';x.lineWidth=8;x.strokeRect(0,0,w,h);
+  x.strokeStyle='#243152';x.lineWidth=2;x.beginPath();x.moveTo(w/2,0);x.lineTo(w/2,h);x.moveTo(0,h/2);x.lineTo(w,h/2);x.stroke();
+},256,256);
+const ceilMat=new THREE.MeshStandardMaterial({map:ceilTex,roughness:.9,metalness:.05});
+const lampMat=new THREE.MeshBasicMaterial({color:0xffffff});
+const wallMat=new THREE.MeshStandardMaterial({map:wallTex,roughness:.6,metalness:.2});
+const crateMat=new THREE.MeshStandardMaterial({color:0x6f5a3a,roughness:.7,metalness:.1});
+const lightPool=[];
+for(let i=0;i<8;i++){const l=new THREE.PointLight(0xcfe2ff,.9,11,1.6);scene.add(l);lightPool.push(l)}
+
+/* =====================================================================
+   3. MAP BUILDER
+   ===================================================================== */
+let mapId='skyport',MAP=MAPS.skyport,wallRects=[],mapGroup=new THREE.Group();
+scene.add(mapGroup);
+let taskMeshes=[],alarm=null,alarmLight=null,dust=null;
+const alarmMat=new THREE.MeshStandardMaterial({color:0xff3b3b,emissive:0xff1a1a,emissiveIntensity:.9,roughness:.3});
+
+function loadMap(id){
+  mapId=id;MAP=MAPS[id];
+  const {W,H,ceil}=MAP;
+  while(mapGroup.children.length)mapGroup.remove(mapGroup.children[0]);
+  wallRects=[[0,0,W,.4],[0,H-.4,W,.4],[0,0,.4,H],[W-.4,0,.4,H],...MAP.walls.map(w=>w.slice(0,4))];
+
+  const floorM=new THREE.MeshStandardMaterial({map:floorTexFor(MAP.accent),roughness:.5,metalness:.35});
+  floorM.map.repeat.set(W/3,H/3);
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(W,H),floorM);
+  floor.rotation.x=-Math.PI/2;floor.position.set(W/2,0,H/2);floor.receiveShadow=true;mapGroup.add(floor);
+
+  const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(W,H),ceilMat);
+  ceiling.rotation.x=Math.PI/2;ceiling.position.set(W/2,ceil,H/2);mapGroup.add(ceiling);
+
+  // Ceiling lamp panels and a small pool of real point lights
+  const gap=Math.max(4,Math.round(Math.max(W,H)/6));
+  const lamps=[];
+  for(let x=gap/2;x<W;x+=gap)for(let z=gap/2;z<H;z+=gap)lamps.push([x,z]);
+  for(const [x,z] of lamps){
+    const p=new THREE.Mesh(new THREE.BoxGeometry(1.4,.05,.6),lampMat);
+    p.position.set(x,ceil-.03,z);mapGroup.add(p);
+  }
+  lightPool.forEach((l,i)=>{
+    const [x,z]=lamps[Math.floor(i*lamps.length/lightPool.length)]||[W/2,H/2];
+    l.position.set(x,ceil-.5,z);l.distance=Math.max(gap*1.8,10);
+    l.color.set(MAP.light);l.intensity=.9;
+  });
+  scene.add(hemi);
+
+  // Walls and props
+  wallMat.color.set(MAP.wall);
+  for(const r of wallRects){
+    const w=r[2],d=r[3];
+    const m=wallMat.clone();
+    m.map=wallTex.clone();m.map.repeat.set(Math.max(1,(w+d)/2),Math.max(1,ceil/2));m.map.needsUpdate=true;
+    const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,ceil,d),m);
+    mesh.position.set(r[0]+w/2,ceil/2,r[1]+d/2);mesh.castShadow=true;mesh.receiveShadow=true;mapGroup.add(mesh);
+  }
+  for(const p of MAP.walls.filter(w=>w.length===5)){
+    const m=new THREE.Mesh(new THREE.BoxGeometry(p[2],p[4],p[3]),crateMat);
+    m.position.set(p[0]+p[2]/2,p[4]/2,p[1]+p[3]/2);m.castShadow=true;m.receiveShadow=true;mapGroup.add(m);
+    const strip=new THREE.Mesh(new THREE.BoxGeometry(p[2]+.02,.06,p[3]+.02),new THREE.MeshBasicMaterial({color:MAP.accent}));
+    strip.position.set(p[0]+p[2]/2,p[4]-.1,p[1]+p[3]/2);mapGroup.add(strip);
+  }
+
+  // Task consoles
+  taskMeshes=MAP.tasks.map(t=>{
+    const base=new THREE.Mesh(new THREE.CylinderGeometry(.42,.48,.3,28),new THREE.MeshStandardMaterial({color:0x2d3550,roughness:.45,metalness:.5}));
+    base.position.set(t[0],.15,t[1]);base.castShadow=true;mapGroup.add(base);
+    const screen=new THREE.Mesh(new THREE.BoxGeometry(.55,.36,.08),new THREE.MeshStandardMaterial({color:0x222,emissive:0xffc400,emissiveIntensity:.9}));
+    screen.position.set(t[0],.7,t[1]);screen.rotation.x=-.35;mapGroup.add(screen);
+    return screen;
+  });
+
+  // Emergency table
+  const ped=new THREE.Mesh(new THREE.CylinderGeometry(.6,.7,.7,28),new THREE.MeshStandardMaterial({color:0x3a4260,roughness:.4,metalness:.5}));
+  ped.position.set(MAP.table[0],.35,MAP.table[1]);ped.castShadow=true;mapGroup.add(ped);
+  alarm=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.2,28),alarmMat.clone());
+  alarm.position.set(MAP.table[0],.8,MAP.table[1]);mapGroup.add(alarm);
+  alarmLight=new THREE.PointLight(0xff2a2a,0,8,2);alarmLight.position.set(MAP.table[0],1.6,MAP.table[1]);mapGroup.add(alarmLight);
+
+  // Floating dust for atmosphere
+  const N=300,pos=new Float32Array(N*3);
+  for(let i=0;i<N;i++){pos[i*3]=Math.random()*W;pos[i*3+1]=Math.random()*ceil;pos[i*3+2]=Math.random()*H}
+  const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  dust=new THREE.Points(dg,new THREE.PointsMaterial({color:MAP.accent,size:.05,transparent:true,opacity:.45,depthWrite:false}));
+  mapGroup.add(dust);
+
+  // Sun shadow area and fog
+  sun.position.set(W/2-W*.2,ceil+8,H/2+H*.25);
+  sun.target.position.set(W/2,0,H/2);
+  const half=Math.max(W,H)*.6;
+  Object.assign(sun.shadow.camera,{left:-half,right:half,top:half,bottom:-half,near:1,far:70});
+  sun.shadow.camera.updateProjectionMatrix();
+  const bg=new THREE.Color(MAP.fog);scene.background=bg;scene.fog.color=bg;
+  scene.fog.near=W>40?25:14;scene.fog.far=W>40?80:40;
+  sizeMini();drawMinimapBase();
+}
+
+/* =====================================================================
+   4. CHARACTERS, BODIES, WEBCAM CARDS
+   ===================================================================== */
+function labelSprite(text,color){
+  const c=document.createElement('canvas');c.width=256;c.height=72;
+  const x=c.getContext('2d');
+  x.fillStyle='rgba(5,8,16,.75)';x.beginPath();x.roundRect?x.roundRect(20,10,216,52,12):x.rect(20,10,216,52);x.fill();
+  x.font='bold 34px "Segoe UI",sans-serif';x.textAlign='center';x.fillStyle=color;x.fillText(text,128,48);
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true}));
+  s.scale.set(1.2,.34,1);return s;
+}
+function makeCharacter(color){
+  const g=new THREE.Group();
+  const suit=new THREE.MeshStandardMaterial({color,roughness:.55,metalness:.05});
+  const dark=new THREE.MeshStandardMaterial({color:0x1a1f2c,roughness:.7});
+  const visor=new THREE.MeshStandardMaterial({color:0x9fe4ff,roughness:.08,metalness:.7,emissive:0x1d5a78,emissiveIntensity:.45});
+  const add=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;g.add(m);return m};
+  add(new THREE.CylinderGeometry(.22,.27,.72,18),suit,0,1.02,0);
+  add(new THREE.CylinderGeometry(.1,.1,.78,12),dark,-.13,.39,0);
+  add(new THREE.CylinderGeometry(.1,.1,.78,12),dark,.13,.39,0);
+  add(new THREE.CylinderGeometry(.07,.07,.62,10),suit,-.31,1.02,0).rotation.z=.12;
+  add(new THREE.CylinderGeometry(.07,.07,.62,10),suit,.31,1.02,0).rotation.z=-.12;
+  add(new THREE.SphereGeometry(.23,20,16),suit,0,1.56,0);
+  const v=add(new THREE.SphereGeometry(.16,18,12),visor,0,1.58,.1);v.scale.set(1.25,.72,.7);
+  add(new THREE.BoxGeometry(.28,.42,.18),dark,0,1.05,-.25);
+  return g;
+}
+const charMeshes={};
+const remotes={};       // peerId -> {audio, video, tex, card, stream}
+const camTmp=new THREE.Vector3();
+function syncCharacters(){
+  const live=new Set();
+  for(const id in players){
+    const e=players[id];
+    if(e.x==null)continue;
+    live.add(id);
+    let m=charMeshes[id];
+    if(!m){
+      const grp=makeCharacter(e.color);
+      const lbl=labelSprite(e.name||'?',e.color);lbl.position.y=2.02;grp.add(lbl);
+      scene.add(grp);m=charMeshes[id]={grp,lbl};
+    }
+    m.grp.position.set(e.x,e.alive?0:.22,e.y);
+    m.grp.rotation.x=e.alive?0:Math.PI/2;
+    m.lbl.visible=e.alive;
+    const r=remotes[id];
+    if(r&&r.card){
+      r.card.visible=!!(e.alive&&e.camOn&&r.video);
+      r.card.position.set(e.x,2.55,e.y);
+      r.card.lookAt(camera.position);
+    }
+  }
+  for(const id in charMeshes)if(!live.has(id)){scene.remove(charMeshes[id].grp);delete charMeshes[id]}
+}
+const bodyGroup=new THREE.Group();scene.add(bodyGroup);
+let bodyCount=-1;
+function syncBodies(){
+  if(bodies.length===bodyCount)return;
+  while(bodyGroup.children.length)bodyGroup.remove(bodyGroup.children[0]);
+  for(const b of bodies){
+    const m=new THREE.Mesh(new THREE.BoxGeometry(.5,.22,1.5),new THREE.MeshStandardMaterial({color:0x4a5470,roughness:.8}));
+    m.position.set(b.x,.11,b.y);m.castShadow=true;bodyGroup.add(m);
+  }
+  bodyCount=bodies.length;
+}
+
+/* =====================================================================
+   5. MINIMAP
+   ===================================================================== */
+const mm=$('mm'),mctx=mm.getContext('2d');
+const mmBase=document.createElement('canvas');
+let mmS=1;
+function sizeMini(){
+  if(!MAP)return;
+  const maxW=Math.min(300,innerWidth*.3),maxH=Math.min(220,innerHeight*.35);
+  mmS=Math.min(maxW/MAP.W,maxH/MAP.H);
+  mm.width=Math.round(MAP.W*mmS);mm.height=Math.round(MAP.H*mmS);
+  mmBase.width=mm.width;mmBase.height=mm.height;
+  drawMinimapBase();
+}
+function drawBase(c,m,s){
+  c.fillStyle='#0d1322';c.fillRect(0,0,m.W*s,m.H*s);
+  c.strokeStyle='rgba(120,150,220,.07)';c.lineWidth=1;
+  for(let x=0;x<=m.W;x+=2){c.beginPath();c.moveTo(x*s,0);c.lineTo(x*s,m.H*s);c.stroke()}
+  for(let y=0;y<=m.H;y+=2){c.beginPath();c.moveTo(0,y*s);c.lineTo(m.W*s,y*s);c.stroke()}
+  c.fillStyle='#4a5a80';
+  const all=[[0,0,m.W,.4],[0,m.H-.4,m.W,.4],[0,0,.4,m.H],[m.W-.4,0,.4,m.H],...m.walls.map(w=>w.slice(0,4))];
+  for(const r of all)c.fillRect(r[0]*s,r[1]*s,Math.max(1,r[2]*s),Math.max(1,r[3]*s));
+}
+function drawMinimapBase(){
+  if(!MAP)return;
+  const c=mmBase.getContext('2d');c.clearRect(0,0,mmBase.width,mmBase.height);drawBase(c,MAP,mmS);
+}
+function drawMinimap(){
+  if(!MAP)return;
+  mctx.drawImage(mmBase,0,0);
+  const s=mmS;
+  MAP.tasks.forEach((t,i)=>{mctx.fillStyle=taskDone[i]?'#4ade80':'#ffd54a';mctx.beginPath();mctx.arc(t[0]*s,t[1]*s,3.5,0,7);mctx.fill()});
+  mctx.fillStyle='#ff4d5e';mctx.beginPath();mctx.arc(MAP.table[0]*s,MAP.table[1]*s,4,0,7);mctx.fill();
+  for(const b of bodies){mctx.fillStyle='#6f7b99';mctx.fillRect(b.x*s-3,b.y*s-3,6,6)}
+  for(const id in players){
+    const e=players[id];if(e.x==null)continue;
+    mctx.fillStyle=e.alive?e.color:'#4a5470';
+    mctx.beginPath();mctx.arc(e.x*s,e.y*s,e.alive?3.5:2.5,0,7);mctx.fill();
+  }
+  const fx=Math.sin(yaw),fy=-Math.cos(yaw);
+  mctx.save();mctx.translate(me.x*s,me.y*s);mctx.rotate(Math.atan2(fy,fx));
+  mctx.fillStyle='#ffffff';mctx.beginPath();mctx.moveTo(7,0);mctx.lineTo(-5,4.5);mctx.lineTo(-5,-4.5);mctx.closePath();mctx.fill();
+  mctx.restore();
+}
+
+/* =====================================================================
+   6. ROOMS, WEBRTC DATA + VOICE/CAMERA  (PeerJS handles the signalling
+      handshake; game data and media flow directly between browsers)
+   ===================================================================== */
+let myId='',peer=null,roomHostId='',isCoord=false,roomName='';
+const conns={};
+let localStream=null;
+const me={id:'',name:'',color:COLORS[0],x:0,y:0,alive:true,role:'crew',micOn:false,camOn:false};
+let players={},bodies=[],taskDone=[],votes={},secretImps=new Set();
+let phase='lobby',isHost=false,hostId=null,voteEnd=0,msgUntil=0,cd=0,keys={},joined=false,yaw=0,pitch=0,pickedMap='skyport',taskHold=0,taskIdx=-1;
+
+const allEnts=()=>[me,...Object.values(players)];
+const ent=id=>id===myId?me:players[id];
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const hit=(x,y)=>wallRects.some(r=>x+RAD>r[0]&&x-RAD<r[0]+r[2]&&y+RAD>r[1]&&y-RAD<r[1]+r[3]);
+function move(e,dx,dy){e.x+=dx;if(hit(e.x,e.y))e.x-=dx;e.y+=dy;if(hit(e.x,e.y))e.y-=dy}
+function note(t,ms=2500){$('note').textContent=t;msgUntil=performance.now()+ms}
+function setStatus(t){$('status').textContent=t}
+
+function send(m){m.from=myId;for(const id in conns){const c=conns[id];if(c.open)c.send(m)}}
+const hi=()=>({t:'hello',from:myId,name:me.name,color:me.color,x:me.x,y:me.y,camOn:me.camOn});
+
+function setupPeer(p){
+  peer=p;
+  p.on('connection',wire);
+  // Someone is calling us for voice and video: answer with our own media
+  p.on('call',call=>{call.answer(localStream||new MediaStream());attachCall(call)});
+}
+function wire(conn){
+  const onOpen=()=>{
+    if(isCoord)conn.send({t:'peers',from:myId,list:Object.keys(conns).filter(id=>id!==conn.peer)});
+    conns[conn.peer]=conn;conn.send(hi());
+    // Exactly one side calls, so each pair opens one media link
+    if(myId<conn.peer)callPeer(conn.peer);
+  };
+  if(conn.open)onOpen();else conn.on('open',onOpen);
+  conn.on('data',m=>onMsg(m));
+  conn.on('close',()=>{
+    delete conns[conn.peer];delete players[conn.peer];removeRemote(conn.peer);
+    if(!isHost&&conn.peer===hostId)note('The game host left the room.',4000);
+  });
+  conn.on('error',()=>{});
+}
+function callPeer(id){
+  if(!peer)return;
+  attachCall(peer.call(id,localStream||new MediaStream()));
+}
+function attachCall(call){
+  call.on('stream',s=>addRemote(call.peer,s));
+  call.on('close',()=>removeRemote(call.peer));
+  call.on('error',()=>{});
+}
+function addRemote(id,stream){
+  removeRemote(id);
+  const r={stream};remotes[id]=r;
+  if(stream.getAudioTracks().length){
+    const a=new Audio();a.srcObject=stream;a.autoplay=true;a.play().catch(()=>{});r.audio=a;
+  }
+  if(stream.getVideoTracks().length){
+    const v=document.createElement('video');v.muted=true;v.playsInline=true;v.srcObject=stream;v.play().catch(()=>{});
+    r.video=v;r.tex=new THREE.VideoTexture(v);
+    r.card=new THREE.Mesh(new THREE.PlaneGeometry(.9,.5),new THREE.MeshBasicMaterial({map:r.tex,side:THREE.DoubleSide,toneMapped:false}));
+    r.card.visible=false;scene.add(r.card);
+  }
+}
+function removeRemote(id){
+  const r=remotes[id];if(!r)return;
+  if(r.audio){r.audio.pause();r.audio.srcObject=null}
+  if(r.video)r.video.srcObject=null;
+  if(r.card){scene.remove(r.card);r.card.geometry.dispose();r.card.material.dispose()}
+  delete remotes[id];
+}
+
+// Room coordinator (first to claim the code) introduces newcomers to the room.
+function joinRoom(room){
+  const base='stow-'+room.replace(/[^a-z0-9]/gi,'').toLowerCase();
+  roomHostId=base+'-room';
+  const p=new Peer(roomHostId);
+  p.on('open',id=>{myId=id;me.id=id;isCoord=true;setupPeer(p);setStatus('Room "'+room+'" is open. Share the code with friends.')});
+  p.on('error',err=>{
+    if(err.type==='unavailable-id'){p.destroy();clientJoin(base)}
+    else setStatus('Connection error: '+err.type+'. Try again.');
+  });
+}
+function clientJoin(base){
+  roomHostId=base+'-room';
+  const p=new Peer();
+  p.on('open',id=>{myId=id;me.id=id;setupPeer(p);wire(p.connect(roomHostId));setStatus('Joining room...')});
+  p.on('error',err=>{
+    if(err.type==='peer-unavailable')setStatus('Room not reachable. Check the code and try again.');
+    else setStatus('Connection error: '+err.type+'. Try again.');
+  });
+}
+
+function onMsg(m){
+  if(!m||m.from===myId)return;
+  const now=performance.now();
+  switch(m.t){
+    case'peers':for(const id of m.list)if(id!==myId&&!conns[id])wire(peer.connect(id));break;
+    case'hello':
+      if(!players[m.from]){
+        players[m.from]={id:m.from,alive:true,role:null,seen:now,name:m.name,color:m.color,x:m.x,y:m.y,camOn:m.camOn};
+        send(hi());
+      }
+      break;
+    case'st':
+      if(!players[m.from])players[m.from]={id:m.from,alive:true,role:null};
+      Object.assign(players[m.from],{name:m.name,color:m.color,x:m.x,y:m.y,camOn:m.camOn,seen:now});
+      break;
+    case'start':isHost=false;hostId=m.from;applyStart(m);break;
+    case'task':if(!taskDone[m.i]){taskDone[m.i]=true;if(isHost)checkWin()}break;
+    case'kill':applyKill(m.v);if(isHost)checkWin();break;
+    case'meet':startVote(m.by);break;
+    case'vote':if(phase==='vote'){votes[m.voter]=m.target;buildChips()}break;
+    case'eject':applyEject(m.id,m.imp);break;
+    case'end':applyEnd(m.w);break;
+  }
+}
+setInterval(()=>{
+  const now=performance.now();
+  for(const id in players)if(now-players[id].seen>6000){delete players[id];removeRemote(id)}
+  if(joined&&phase==='lobby')setStatus((Object.keys(conns).length+1)+' player(s) in the room. Host picks a map and presses Start. Needs '+MIN_PLAYERS+'+.');
+},1000);
+setInterval(()=>{
+  if(!joined)return;
+  send({t:'st',name:me.name,color:me.color,x:me.x,y:me.y,camOn:me.camOn});
+},100);
+
+/* =====================================================================
+   7. GAME RULES  (roles, tasks, kills, meetings, votes, win checks)
+   ===================================================================== */
+function applyStart(m){
+  if(m.map&&m.map!==mapId)loadMap(m.map);
+  const roles=m.roles,sp=m.spawns;
+  secretImps=new Set();
+  for(const id in roles){
+    const e=ent(id);
+    if(e){e.role=roles[id];e.alive=true;e.x=sp[id][0];e.y=sp[id][1]}
+    if(me.role==='imp'&&roles[id]==='imp')secretImps.add(id);
+  }
+  if(!roles[myId]){me.role='crew'}
+  taskDone=MAP.tasks.map(()=>false);bodies=[];votes={};cd=0;taskHold=0;taskIdx=-1;
+  phase='play';
+  const roleEl=$('role');
+  roleEl.textContent=me.role==='imp'?'STOWAWAY  ·  stay hidden':'CREW  ·  finish the tasks';
+  roleEl.className=me.role==='imp'?'imp':'crew';
+  $('info').innerHTML='<b>'+MAP.name+'</b>  ·  room '+escapeHtml(roomName);
+  $('menu').style.display='none';$('vote').style.display='none';
+  $('mm').style.display='block';$('tbar').style.display='block';
+  $('selfwrap').style.display='block';$('mediabar').style.display='flex';$('cross').style.display='block';
+  note(me.role==='imp'?'You are the stowaway. Sabotage quietly.':'Finish the tasks before the ship goes dark.',3500);
+  lockMouse();
+}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+function hostGame(){
+  const humans=allEnts();
+  if(humans.length<MIN_PLAYERS){setStatus('Need '+MIN_PLAYERS+' players in the room before starting. Share the code with friends.');return}
+  isHost=true;hostId=myId;
+  const ids=humans.map(e=>e.id).sort(()=>Math.random()-.5);
+  const nImp=humans.length>=8?2:1;
+  const roles={},spawns={};
+  const sp=MAPS[pickedMap].spawns;
+  ids.forEach((id,i)=>{roles[id]=i<nImp?'imp':'crew';const s=sp[i%sp.length];spawns[id]=[s[0],s[1]]});
+  const msg={roles,spawns,map:pickedMap};
+  applyStart(msg);
+  send({t:'start',...msg});
+}
+function applyKill(id){
+  const e=ent(id);
+  if(!e||!e.alive)return;
+  e.alive=false;bodies.push({x:e.x,y:e.y});
+  if(id===myId)note('You were stowed away. Watch as a ghost.',4000);
+}
+function doKill(v){applyKill(v);send({t:'kill',v});if(isHost)checkWin()}
+function callMeeting(by){if(phase!=='play')return;send({t:'meet',by});startVote(by)}
+function startVote(by){
+  if(phase!=='play')return;
+  phase='vote';votes={};voteEnd=performance.now()+20000;taskHold=0;
+  $('vtitle').textContent=(by===myId?'You':'Someone')+' called an emergency meeting';
+  $('vote').style.display='flex';$('prog').style.display='none';
+  unlockMouse();buildChips();
+  if(alarmLight)alarmLight.intensity=0;
+}
+function buildChips(){
+  const box=$('chips');box.innerHTML='';
+  const mine=votes[myId];
+  for(const e of allEnts().filter(e=>e.alive)){
+    const d=document.createElement('div');d.className='chip';
+    d.textContent=(e.name||'Pilot')+(mine===e.id?'  ✔':'');
+    d.style.borderLeft='6px solid '+e.color;
+    d.onclick=()=>castVote(e.id);box.appendChild(d);
+  }
+  const s=document.createElement('div');s.className='chip';
+  s.textContent='Skip vote'+(mine===null?'  ✔':'');s.onclick=()=>castVote(null);box.appendChild(s);
+}
+function castVote(t){
+  if(phase!=='vote'||!me.alive||votes[myId]!==undefined)return;
+  votes[myId]=t;send({t:'vote',voter:myId,target:t});buildChips();
+}
+function finishVote(){
+  const tally={};
+  for(const k in votes){const t=votes[k];if(t)tally[t]=(tally[t]||0)+1}
+  let best=0,id=null,tie=false;
+  for(const k in tally){if(tally[k]>best){best=tally[k];id=k;tie=false}else if(tally[k]===best)tie=true}
+  if(tie)id=null;
+  const e=id?ent(id):null;const imp=!!(e&&e.role==='imp');
+  send({t:'eject',id,imp});applyEject(id,imp);checkWin();
+}
+function applyEject(id,imp){
+  const e=id?ent(id):null;
+  if(e)e.alive=false;
+  note(e?`${e.name||'Pilot'} was voted out. ${imp?'They were a stowaway.':'They were crew.'}`:'No one was voted out.',4000);
+  phase='play';votes={};bodies=[];$('vote').style.display='none';lockMouse();
+}
+function checkWin(){
+  if(phase!=='play'&&phase!=='vote')return;
+  const all=allEnts();
+  const imps=all.filter(e=>e.alive&&e.role==='imp').length;
+  const crew=all.filter(e=>e.alive&&e.role!=='imp').length;
+  let w=null;
+  if(taskDone.every(Boolean))w='crew';else if(imps===0)w='crew';else if(imps>=crew)w='imp';
+  if(w){send({t:'end',w});applyEnd(w)}
+}
+function applyEnd(w){
+  phase='over';$('vote').style.display='none';$('menu').style.display='flex';
+  $('mm').style.display='none';$('tbar').style.display='none';$('selfwrap').style.display='none';
+  $('mediabar').style.display='none';$('cross').style.display='none';$('prog').style.display='none';
+  $('role').textContent='';$('info').textContent='';unlockMouse();
+  setStatus((w==='crew'?'Crew wins. The ship is saved.':'Stowaways win. They outnumber the crew.')+' Press Start to play again.');
+  $('start').style.display=joined?'inline-block':'none';
+}
+
+// Tapping E: call a meeting at the table or report a body
+function tapInteract(){
+  if(!joined||phase!=='play'||!me.alive&&false)return;
+  if(me.alive&&dist(me,{x:MAP.table[0],y:MAP.table[1]})<1.8){callMeeting(myId);return}
+  if(bodies.some(b=>Math.hypot(b.x-me.x,b.y-me.y)<2)){callMeeting(myId);return}
+}
+// Holding E near a console: complete the task after TASK_MS
+function updateTasks(dt){
+  if(!me.alive||me.role==='imp'||!keys.e){taskHold=0;taskIdx=-1;$('prog').style.display='none';return}
+  const i=MAP.tasks.findIndex((t,j)=>!taskDone[j]&&Math.hypot(t[0]-me.x,t[1]-me.y)<1.6);
+  if(i<0){taskHold=0;taskIdx=-1;$('prog').style.display='none';return}
+  if(taskIdx!==i){taskIdx=i;taskHold=0}
+  taskHold+=dt;
+  $('prog').style.display='block';$('progf').style.width=Math.min(100,taskHold/TASK_MS*100)+'%';
+  if(taskHold>=TASK_MS){
+    taskDone[i]=true;send({t:'task',i});if(isHost)checkWin();
+    taskHold=0;taskIdx=-1;$('prog').style.display='none';
+    note('Task complete ('+taskDone.filter(Boolean).length+'/'+MAP.tasks.length+')',1500);
+  }
+}
+function attack(){
+  if(!joined||phase!=='play'||!me.alive||me.role!=='imp'||cd>0)return;
+  const v=allEnts().filter(e=>e.alive&&!secretImps.has(e.id)&&dist(e,me)<1.8).sort((a,b)=>dist(a,me)-dist(b,me))[0];
+  if(!v)return;
+  doKill(v.id);cd=9000;
+}
+
+/* =====================================================================
+   8. CONTROLS: first person, mic and camera
+   ===================================================================== */
+function lockMouse(){if(phase==='play'&&joined)renderer.domElement.requestPointerLock&&renderer.domElement.requestPointerLock()}
+function unlockMouse(){if(document.pointerLockElement)document.exitPointerLock()}
+renderer.domElement.addEventListener('click',()=>{if(phase==='play')lockMouse()});
+renderer.domElement.addEventListener('mousedown',e=>{if(e.button===0&&document.pointerLockElement)attack()});
+addEventListener('mousemove',e=>{
+  if(document.pointerLockElement!==renderer.domElement)return;
+  yaw+=e.movementX*.0022;
+  pitch=Math.max(-1.25,Math.min(1.25,pitch-e.movementY*.0022));
+});
+function setMic(on){
+  const t=localStream&&localStream.getAudioTracks()[0];
+  me.micOn=!!(t&&on);if(t)t.enabled=me.micOn;
+  $('tmic').textContent=(me.micOn?'Mic on':'Mic off')+' (M)';$('tmic').classList.toggle('off',!me.micOn);
+}
+function setCam(on){
+  const t=localStream&&localStream.getVideoTracks()[0];
+  me.camOn=!!(t&&on);if(t)t.enabled=me.camOn;
+  $('tcam').textContent=(me.camOn?'Camera on':'Camera off')+' (V)';$('tcam').classList.toggle('off',!me.camOn);
+  $('selfwrap').style.display=(joined&&phase!=='lobby'&&phase!=='over'&&me.camOn)?'block':$('selfwrap').style.display;
+}
+$('tmic').onclick=()=>setMic(!me.micOn);
+$('tcam').onclick=()=>setCam(!me.camOn);
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  const k=e.key.toLowerCase();
+  if(e.repeat&&k!=='e'){if(k.startsWith('arrow')||k===' ')e.preventDefault();return}
+  keys[k]=true;
+  if(k.startsWith('arrow')||k===' ')e.preventDefault();
+  if(k==='e'&&!e.repeat)tapInteract();
+  if(k===' ')attack();
+  if(k==='m'&&joined)setMic(!me.micOn);
+  if(k==='v'&&joined)setCam(!me.camOn);
+});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
+
+/* =====================================================================
+   9. START SCREEN
+   ===================================================================== */
+const mapsEl=$('maps');
+for(const id of MAP_ORDER){
+  const m=MAPS[id];
+  const b=document.createElement('button');
+  b.className='map'+(id===pickedMap?' sel':'');
+  const cv2=document.createElement('canvas');
+  const s=Math.min(240/m.W,160/m.H);
+  cv2.width=Math.round(m.W*s);cv2.height=Math.round(m.H*s);
+  const c2=cv2.getContext('2d');drawBase(c2,m,s);
+  m.tasks.forEach(t=>{c2.fillStyle='#ffd54a';c2.beginPath();c2.arc(t[0]*s,t[1]*s,2.5,0,7);c2.fill()});
+  b.appendChild(cv2);
+  b.insertAdjacentHTML('beforeend',`<b>${m.name}</b><small>${m.desc} ${m.tasks.length} tasks</small>`);
+  b.onclick=()=>{pickedMap=id;document.querySelectorAll('.map').forEach(x=>x.classList.remove('sel'));b.classList.add('sel')};
+  mapsEl.appendChild(b);
+}
+$('join').onclick=async()=>{
+  const room=$('room').value.trim();
+  if(!room){setStatus('Type a room code first. Friends must use the same code.');return}
+  me.name=$('name').value.trim()||'Pilot'+Math.floor(10+Math.random()*90);
+  me.color=COLORS[Math.floor(Math.random()*COLORS.length)];
+  const s=MAPS.skyport.spawns[Math.floor(Math.random()*MAPS.skyport.spawns.length)];me.x=s[0];me.y=s[1];
+  setStatus('Asking for microphone and camera...');
+  localStream=null;
+  try{localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:{width:480,height:360,facingMode:'user'}})}
+  catch(e){try{localStream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e2){localStream=null}}
+  if(localStream){
+    $('selfv').srcObject=localStream;$('selfv').play().catch(()=>{});
+  }
+  setMic(!!(localStream&&localStream.getAudioTracks().length));
+  setCam(!!(localStream&&localStream.getVideoTracks().length));
+  joined=true;roomName=room;
+  for(const id of['join','name','room'])$(id).disabled=true;
+  $('start').style.display='inline-block';
+  if(!localStream)setStatus('Mic and camera are off. You can still play; allow them in your browser to talk and be seen.');
+  joinRoom(room);
+};
+$('start').onclick=hostGame;
+
+// Starfield behind the start screen
+(function stars(){
+  const c=$('stars'),x=c.getContext('2d');
+  const S=[];for(let i=0;i<180;i++)S.push({x:Math.random(),y:Math.random(),z:Math.random()*.9+.1});
+  function frame(){
+    c.width=innerWidth;c.height=innerHeight;
+    x.clearRect(0,0,c.width,c.height);
+    for(const s of S){
+      s.y+=.00008*s.z;if(s.y>1)s.y=0;
+      x.fillStyle=`rgba(190,210,255,${.25+.5*s.z})`;
+      x.fillRect(s.x*c.width,s.y*c.height,s.z*2,s.z*2);
+    }
+    if(phase!=='play')requestAnimationFrame(frame);else setTimeout(frame,400);
+  }
+  frame();
+})();
+
+/* =====================================================================
+   10. MAIN LOOP
+   ===================================================================== */
+function update(dt){
+  if(phase==='play'){
+    if(keys.arrowleft)yaw-=TURN*dt/1000;
+    if(keys.arrowright)yaw+=TURN*dt/1000;
+    const fx=Math.sin(yaw),fy=-Math.cos(yaw),rx=Math.cos(yaw),ry=Math.sin(yaw);
+    let dx=0,dy=0;
+    if(keys.w||keys.arrowup){dx+=fx;dy+=fy}
+    if(keys.s||keys.arrowdown){dx-=fx;dy-=fy}
+    if(keys.d){dx+=rx;dy+=ry}
+    if(keys.a){dx-=rx;dy-=ry}
+    const len=Math.hypot(dx,dy);
+    if(len>0){dx/=len;dy/=len}
+    move(me,dx*SPEED*dt/1000,dy*SPEED*dt/1000);
+    cd=Math.max(0,cd-dt);
+    updateTasks(dt);
+  }
+  if(phase==='vote'){
+    if(performance.now()>voteEnd&&isHost)finishVote();
+  }
+}
+function render(){
+  const t=performance.now()/1000;
+  if(joined&&phase!=='lobby'&&MAP){
+    camera.position.set(me.x,EYE,me.y);
+    camera.rotation.set(pitch,-yaw,0,'YXZ');
+    if(alarmLight)alarmLight.intensity=phase==='play'?1.2+1.1*Math.max(0,Math.sin(t*4)):0;
+    if(alarm)alarm.material.emissiveIntensity=phase==='play'?.4+.6*Math.max(0,Math.sin(t*4)):.05;
+    taskMeshes.forEach((m,i)=>{m.material.emissiveIntensity=taskDone[i]?.15:.75+.25*Math.sin(t*2+i)});
+    if(dust){const p=dust.geometry.attributes.position;for(let i=0;i<p.count;i++){p.array[i*3+1]+=Math.sin(t+i)*.0008;}p.needsUpdate=true}
+    syncCharacters();syncBodies();
+    // Proximity voice: volume falls off with distance (full in meetings)
+    for(const id in remotes){
+      const r=remotes[id],e=players[id];
+      if(!r.audio||!e)continue;
+      const d=dist(e,me);
+      const v=phase==='vote'?1:me.alive?Math.max(0,Math.min(1,(18-d)/15)):.7;
+      r.audio.volume=Math.max(0,Math.min(1,v));
+    }
+    renderer.render(scene,camera);
+    drawMinimap();
+    const done=taskDone.filter(Boolean).length;
+    $('tfill').style.width=(MAP.tasks.length?done/MAP.tasks.length*100:0)+'%';
+  }
+}
+let last=performance.now();
+function loop(t){
+  const dt=Math.min(50,t-last);last=t;
+  update(dt);render();
+  $('lock').textContent=(phase==='play'&&!document.pointerLockElement)?'Click the screen to look around':'';
+  if(phase==='vote')$('vtimer').textContent='Voting ends in '+Math.max(0,Math.ceil((voteEnd-performance.now())/1000))+' s';
+  if(performance.now()>msgUntil)$('note').textContent='';
+  requestAnimationFrame(loop);
+}
+loadMap('skyport');
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
